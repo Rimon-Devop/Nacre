@@ -1,4 +1,4 @@
-import * as THREE from '../vendor/three.module.min.js';
+import * as THREE from 'three';
 
 /* Ashima 3D simplex noise (MIT) */
 const NOISE = /* glsl */`

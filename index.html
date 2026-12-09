@@ -4,13 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Nacre — Real-time 3D studio</title>
-  <meta name="claude:search" content="A one-page website for a fictional real-time 3D web studio. An iridescent, morphing WebGL pearl on an ultramarine background reacts to the cursor and follows the scroll, with tilting 3D project cards, a services accordion, a four-step process and a contact section. Similar to award-style creative agency and portfolio sites.">
+  <meta name="claude:search" content="A one-page website for a fictional real-time 3D web studio. An iridescent, morphing WebGL pearl on an ultramarine background reacts to the cursor and follows the scroll, with an interactive, studio-lit 3D scene for each project, a services accordion, a four-step process and a contact section. Similar to award-style creative agency and portfolio sites.">
   <meta name="description" content="Nacre is a small studio that designs and builds real-time 3D websites, product configurators and interactive brand worlds.">
   <meta name="theme-color" content="#1A1FB8">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><defs><radialGradient id='g' cx='35%25' cy='30%25'><stop offset='0' stop-color='%23fff'/><stop offset='.6' stop-color='%23F2C9D3'/><stop offset='1' stop-color='%23a9b4ff'/></radialGradient></defs><rect width='64' height='64' rx='14' fill='%231A1FB8'/><circle cx='32' cy='32' r='17' fill='url(%23g)'/></svg>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,300..800&family=Figtree:wght@400;500;600&display=swap">
+  <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
   <link rel="modulepreload" href="vendor/three.module.min.js">
   <link rel="stylesheet" href="css/style.css">
 </head>
@@ -55,12 +56,12 @@
     <section class="work" id="work" aria-labelledby="work-h">
       <div class="section-head">
         <h2 id="work-h">Selected work</h2>
-        <p>Four launches from the past eighteen months. Tilt a card to see it move.</p>
+        <p>Four launches from the past eighteen months. Hover a project, or tap it on a phone, to play with it.</p>
       </div>
 
       <div class="cards">
-        <article class="card" data-tilt>
-          <div class="card-art art-1" aria-hidden="true"><span></span><span></span><span></span></div>
+        <article class="card">
+          <div class="card-art" data-scene="audio" style="--poster: radial-gradient(circle at 50% 60%, #3a2a22, #17171d 70%)"></div>
           <div class="card-body">
             <h3>Tidewater Audio</h3>
             <p>A headphone configurator with 2,400 finish combinations, rendered live in the browser.</p>
@@ -68,8 +69,8 @@
           </div>
         </article>
 
-        <article class="card" data-tilt>
-          <div class="card-art art-2" aria-hidden="true"><span></span><span></span></div>
+        <article class="card">
+          <div class="card-art" data-scene="clinic" style="--poster: radial-gradient(circle at 45% 55%, #f6faf9, #d7e7e6 70%)"></div>
           <div class="card-body">
             <h3>Halden Clinic</h3>
             <p>A calm, tactile site for a dental clinic, with a jaw model patients can rotate before treatment.</p>
@@ -77,8 +78,8 @@
           </div>
         </article>
 
-        <article class="card" data-tilt>
-          <div class="card-art art-3" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+        <article class="card">
+          <div class="card-art" data-scene="tower" style="--poster: radial-gradient(circle at 50% 55%, #e4e7dc, #cbd0bf 70%)"></div>
           <div class="card-body">
             <h3>Moss &amp; Meridian</h3>
             <p>A residential tower sold off-plan through a walkable 3D model of every floor.</p>
@@ -86,8 +87,8 @@
           </div>
         </article>
 
-        <article class="card" data-tilt>
-          <div class="card-art art-4" aria-hidden="true"><span></span></div>
+        <article class="card">
+          <div class="card-art" data-scene="night" style="--poster: radial-gradient(circle at 50% 50%, #3b2f55, #120d2a 65%)"></div>
           <div class="card-body">
             <h3>Sleepline</h3>
             <p>A night-mode microsite where the room dims and the sound drifts as you scroll.</p>

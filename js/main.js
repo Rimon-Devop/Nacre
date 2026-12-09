@@ -58,42 +58,14 @@ menuBtn.addEventListener('click', () => setMenu(menuBtn.getAttribute('aria-expan
 links.addEventListener('click', e => { if (e.target.closest('a')) setMenu(false); });
 addEventListener('keydown', e => { if (e.key === 'Escape') setMenu(false); });
 
-/* ---------- Card tilt with layered depth ---------- */
-if (!reduced) {
-  document.querySelectorAll('[data-tilt]').forEach(card => {
-    const art = card.querySelector('.card-art');
-    const move = (x, y) => {
-      const r = art.getBoundingClientRect();
-      const px = (x - r.left) / r.width, py = (y - r.top) / r.height;
-      const dx = px * 2 - 1, dy = py * 2 - 1;
-      card.style.setProperty('--ry', (dx * 9).toFixed(2) + 'deg');
-      card.style.setProperty('--rx', (-dy * 9).toFixed(2) + 'deg');
-      card.style.setProperty('--dx', dx.toFixed(3));
-      card.style.setProperty('--dy', dy.toFixed(3));
-      card.style.setProperty('--mx', (px * 100).toFixed(1) + '%');
-      card.style.setProperty('--my', (py * 100).toFixed(1) + '%');
-    };
-    const reset = () => {
-      card.classList.remove('is-tilting');
-      ['--rx', '--ry', '--dx', '--dy'].forEach(p => card.style.removeProperty(p));
-    };
-    art.addEventListener('pointerenter', () => card.classList.add('is-tilting'));
-    art.addEventListener('pointermove', e => move(e.clientX, e.clientY));
-    art.addEventListener('pointerleave', reset);
-    art.addEventListener('pointercancel', reset);
-  });
-
-  /* Touch devices: let the phone's tilt drive the cards gently */
-  if (!finePointer && 'DeviceOrientationEvent' in window && typeof DeviceOrientationEvent.requestPermission !== 'function') {
-    addEventListener('deviceorientation', e => {
-      if (e.gamma == null) return;
-      const dx = Math.max(-1, Math.min(1, e.gamma / 30));
-      const dy = Math.max(-1, Math.min(1, (e.beta - 45) / 30));
-      root.style.setProperty('--dx', dx.toFixed(3));
-      root.style.setProperty('--dy', dy.toFixed(3));
-    }, { passive: true });
-  }
-}
+/* ---------- Project scenes: load when the work section comes near ---------- */
+const work = document.getElementById('work');
+const cardsIO = new IntersectionObserver(([en]) => {
+  if (!en.isIntersecting) return;
+  cardsIO.disconnect();
+  import('./cards.js').then(m => m.startCards({ reduced })).catch(err => console.warn('Card 3D disabled:', err.message));
+}, { rootMargin: '600px 0px' });
+cardsIO.observe(work);
 
 /* ---------- Magnetic buttons ---------- */
 if (finePointer && !reduced) {

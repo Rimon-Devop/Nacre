@@ -182,63 +182,19 @@ main, .foot { position: relative; z-index: 1; }
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: clamp(1rem, 2.5vw, 2rem);
 }
-.card {
-  --rx: 0deg; --ry: 0deg; --mx: 50%; --my: 50%;
-  perspective: 1000px;
-}
 .card-art {
   aspect-ratio: 4 / 3;
   border-radius: 1.4rem;
   position: relative; overflow: hidden;
-  transform-style: preserve-3d;
-  transform: rotateX(var(--rx)) rotateY(var(--ry));
-  transition: transform .7s var(--ease);
+  background: var(--poster);
+  cursor: grab;
+  -webkit-tap-highlight-color: transparent;
 }
-.card.is-tilting .card-art { transition: transform .12s linear; }
-.card-art::after { /* moving glare */
-  content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: radial-gradient(circle at var(--mx) var(--my), rgb(255 255 255 / .35), transparent 45%);
-  opacity: 0; transition: opacity .4s;
+.card-art canvas {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  opacity: 0; transition: opacity 1.2s var(--ease);
 }
-.card.is-tilting .card-art::after { opacity: 1; }
-.card-art span { position: absolute; display: block; transition: transform .7s var(--ease); }
-.card.is-tilting .card-art span { transition: transform .12s linear; }
-
-/* depth: each layer drifts with the tilt by a different amount */
-.card-art span:nth-child(1) { transform: translate(calc(var(--dx, 0) * 10px), calc(var(--dy, 0) * 10px)); }
-.card-art span:nth-child(2) { transform: translate(calc(var(--dx, 0) * 22px), calc(var(--dy, 0) * 22px)); }
-.card-art span:nth-child(3) { transform: translate(calc(var(--dx, 0) * 34px), calc(var(--dy, 0) * 34px)); }
-.card-art span:nth-child(4) { transform: translate(calc(var(--dx, 0) * 46px), calc(var(--dy, 0) * 46px)); }
-
-/* Tidewater: headphone cups as stacked discs */
-.art-1 { background: linear-gradient(160deg, #23243a, #0d0e1f); }
-.art-1 span:nth-child(1) { inset: 18% 18% 18% 18%; border-radius: 50%; border: 14px solid #34364f; }
-.art-1 span:nth-child(2) { left: 26%; top: 30%; width: 22%; aspect-ratio: 1; border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #ffd7b8, var(--signal) 60%, #8a2c00); }
-.art-1 span:nth-child(3) { right: 26%; top: 30%; width: 22%; aspect-ratio: 1; border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #fff, #c9ccd8 60%, #5c5f73); }
-
-/* Halden: soft enamel shapes */
-.art-2 { background: linear-gradient(180deg, #d9ecef, #b7d6dc); }
-.art-2 span:nth-child(1) { left: 20%; top: 22%; width: 34%; height: 56%; border-radius: 48% 48% 40% 40% / 40% 40% 60% 60%;
-  background: radial-gradient(circle at 40% 30%, #fff, #e9f3f4 50%, #9fc3c9); box-shadow: 0 30px 50px -20px rgb(0 60 70 / .35); }
-.art-2 span:nth-child(2) { right: 18%; top: 32%; width: 26%; height: 44%; border-radius: 48% 48% 40% 40% / 40% 40% 60% 60%;
-  background: radial-gradient(circle at 40% 30%, #fff, var(--shell) 60%, #d59aa9); box-shadow: 0 30px 50px -20px rgb(90 0 30 / .3); }
-
-/* Moss & Meridian: tower floors */
-.art-3 { background: linear-gradient(200deg, #c9d7b8, #6f8a5e); }
-.art-3 span { left: 30%; width: 40%; height: 13%; border-radius: 6px;
-  background: linear-gradient(90deg, #f4f1e8, #d7d2c2); box-shadow: 0 10px 20px -8px rgb(0 0 0 / .35); }
-.art-3 span:nth-child(1) { top: 70%; }
-.art-3 span:nth-child(2) { top: 52%; left: 33%; width: 34%; }
-.art-3 span:nth-child(3) { top: 34%; left: 36%; width: 28%; }
-.art-3 span:nth-child(4) { top: 16%; left: 39%; width: 22%; background: linear-gradient(90deg, var(--signal), #ffb37f); }
-
-/* Sleepline: moon in a dim room */
-.art-4 { background: radial-gradient(circle at 50% 120%, #3b2d6e, #120c2c 70%); }
-.art-4 span { left: 50%; top: 50%; width: 36%; aspect-ratio: 1; margin: -18% 0 0 -18%; border-radius: 50%;
-  background: radial-gradient(circle at 38% 32%, #fff9e8, #f0d7a8 55%, #b58a4a);
-  box-shadow: 0 0 80px 10px rgb(255 220 160 / .25); }
+.card-art.has-3d canvas { opacity: 1; }
 
 .card-body { padding: 1.4rem .25rem 0; display: grid; gap: .6rem; }
 .card-body h3 { font-size: var(--t-lg); letter-spacing: -.03em; line-height: 1.05; }
