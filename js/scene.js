@@ -198,7 +198,7 @@ export function startScene(canvas, { reduced = false } = {}) {
       const p = THREE.MathUtils.clamp(-heroR.top / vh, 0, 1);
       if (portrait) {
         layout.tx = viewW * .14;
-        layout.ty = viewH * .24 + p * viewH * .5;
+        layout.ty = viewH * .28 + p * viewH * .5;
         layout.ts = base * .72 * (1 - p * .25);
       } else {
         layout.tx = viewW * .2;
