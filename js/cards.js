@@ -61,10 +61,8 @@ function audio(scene, camera) {
         o.shadow.material.opacity = .7 - lift * .9;
         o.shadow.scale.setScalar(1 + lift * .6);
       });
-      if (hover > .5) {
-        timer += dt;
-        if (timer > 1.1) { timer = 0; idx = (idx + 1) % finishes.length; }
-      }
+      timer += dt;
+      if (timer > (hover > .9 ? 1.1 : 2.4)) { timer = 0; idx = (idx + 1) % finishes.length; }
       const f = finishes[idx];
       target.copy(f.color);
       hero.color.lerp(target, .08);
@@ -237,13 +235,16 @@ export function startCards({ reduced = false } = {}) {
     resize();
 
     let raf = 0, running = false, last = performance.now(), t = 0;
+    const seed = Math.random() * 6;
     const loop = () => {
       raf = requestAnimationFrame(loop);
       const now = performance.now(); const dt = Math.min((now - last) / 1000, .05); last = now;
       if (!reduced) t += dt;
       s.px = ease(s.px, s.tx, .08); s.py = ease(s.py, s.ty, .08);
       s.hover = ease(s.hover, s.th, .08);
-      api.update(t, dt, s.hover, s.px, s.py);
+      // gentle automatic loop so each scene is alive before anyone touches it
+      const auto = reduced ? 0 : (.5 - .5 * Math.cos(t * .55 + seed)) * .85;
+      api.update(t, dt, Math.max(s.hover, auto), s.px + (reduced ? 0 : Math.sin(t * .3 + seed) * .35 * (1 - s.hover)), s.py);
       renderer.render(scene, camera);
     };
     const io = new IntersectionObserver(([en]) => {

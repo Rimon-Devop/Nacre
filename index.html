@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Nacre — Real-time 3D studio</title>
-  <meta name="claude:search" content="A one-page website for a fictional real-time 3D web studio. An iridescent, morphing WebGL pearl on an ultramarine background reacts to the cursor and follows the scroll, with an interactive, studio-lit 3D scene for each project, a services accordion, a four-step process and a contact section. Similar to award-style creative agency and portfolio sites.">
+  <meta name="claude:search" content="A one-page website for a fictional real-time 3D web studio. An iridescent, morphing WebGL pearl on an ultramarine background reacts to the cursor and follows the scroll, with an interactive, studio-lit 3D scene for each project, a services accordion beside a swarm of pearls that re-forms for each service, a four-step process and a contact section. Similar to award-style creative agency and portfolio sites.">
   <meta name="description" content="Nacre is a small studio that designs and builds real-time 3D websites, product configurators and interactive brand worlds.">
   <meta name="theme-color" content="#1A1FB8">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><defs><radialGradient id='g' cx='35%25' cy='30%25'><stop offset='0' stop-color='%23fff'/><stop offset='.6' stop-color='%23F2C9D3'/><stop offset='1' stop-color='%23a9b4ff'/></radialGradient></defs><rect width='64' height='64' rx='14' fill='%231A1FB8'/><circle cx='32' cy='32' r='17' fill='url(%23g)'/></svg>">
@@ -102,25 +102,30 @@
     <section class="services" id="services" aria-labelledby="services-h">
       <div class="section-head">
         <h2 id="services-h">What we build</h2>
-        <p>Open any service to see what it includes.</p>
+        <p>Open a service to see what it includes. The pearls take its shape.</p>
+      </div>
+      <div class="svc-grid">
+      <div class="swarm" id="swarm" style="--poster: radial-gradient(circle at 50% 45%, #3a40d6, #1A1FB8 70%)">
+        <p class="swarm-cap" id="swarmCap" aria-live="polite">3D websites</p>
       </div>
       <div class="acc">
-        <details>
+        <details name="svc">
           <summary><span class="acc-title">3D websites</span><span class="acc-icon" aria-hidden="true"></span></summary>
           <div class="acc-body"><p>Marketing sites with WebGL scenes that load in under two seconds, with lighter fallbacks for older devices and for people who prefer reduced motion.</p><ul><li>Three.js and custom shaders</li><li>Scroll-driven scenes</li><li>Core Web Vitals budget</li></ul></div>
         </details>
-        <details>
+        <details name="svc">
           <summary><span class="acc-title">Product configurators</span><span class="acc-icon" aria-hidden="true"></span></summary>
           <div class="acc-body"><p>Let customers change colour, material and size in real time, then add exactly that product to the cart.</p><ul><li>Optimised glTF pipeline</li><li>Shopify and headless commerce</li><li>AR on iOS and Android</li></ul></div>
         </details>
-        <details>
+        <details name="svc">
           <summary><span class="acc-title">Brand worlds</span><span class="acc-icon" aria-hidden="true"></span></summary>
           <div class="acc-body"><p>Interactive spaces for launches and campaigns, built to be explored rather than read.</p><ul><li>Art direction</li><li>Sound design</li><li>Launch-day scaling</li></ul></div>
         </details>
-        <details>
+        <details name="svc">
           <summary><span class="acc-title">Design systems for motion</span><span class="acc-icon" aria-hidden="true"></span></summary>
           <div class="acc-body"><p>Timing, easing and interaction rules your own team can reuse after we leave.</p><ul><li>Motion tokens</li><li>Component library</li><li>Handover workshops</li></ul></div>
         </details>
+      </div>
       </div>
     </section>
 

@@ -29,10 +29,12 @@ function updateNav() {
 
 /* ---------- Process rail fills with scroll ---------- */
 const steps = document.querySelector('.steps');
+const stepItems = [...steps.children];
 function updateRail() {
   const r = steps.getBoundingClientRect();
   const p = Math.min(Math.max((innerHeight * .85 - r.top) / (r.height + innerHeight * .3), 0), 1);
   steps.style.setProperty('--progress', (p * 100).toFixed(1) + '%');
+  stepItems.forEach((li, i) => li.classList.toggle('is-on', p * stepItems.length > i + .15));
 }
 
 let ticking = false;
@@ -66,6 +68,31 @@ const cardsIO = new IntersectionObserver(([en]) => {
   import('./cards.js').then(m => m.startCards({ reduced })).catch(err => console.warn('Card 3D disabled:', err.message));
 }, { rootMargin: '600px 0px' });
 cardsIO.observe(work);
+
+/* ---------- Services: pearl swarm takes the shape of the open service ---------- */
+const swarmHost = document.getElementById('swarm');
+const swarmCap = document.getElementById('swarmCap');
+const services = [...document.querySelectorAll('.acc details')];
+let swarm = null, current = 0;
+const show = n => {
+  current = n;
+  swarmCap.textContent = services[n].querySelector('.acc-title').textContent;
+  swarm && swarm.setShape(n);
+};
+services.forEach((d, i) => d.addEventListener('toggle', () => {
+  if (d.open) show(i);
+}));
+// while every service is closed, the swarm cycles through all four on its own
+setInterval(() => {
+  if (swarm && !document.hidden && !services.some(d => d.open)) show((current + 1) % services.length);
+}, 4200);
+const swarmIO = new IntersectionObserver(([en]) => {
+  if (!en.isIntersecting) return;
+  swarmIO.disconnect();
+  import('./particles.js').then(m => { swarm = m.startSwarm(swarmHost, { reduced }); swarm.setShape(current); })
+    .catch(err => console.warn('Swarm disabled:', err.message));
+}, { rootMargin: '600px 0px' });
+swarmIO.observe(swarmHost);
 
 /* ---------- Magnetic buttons ---------- */
 if (finePointer && !reduced) {
