@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Nacre — Real-time 3D studio</title>
+  <meta name="description" content="Nacre is a small studio that designs and builds real-time 3D websites, product configurators and interactive brand worlds.">
+  <meta name="theme-color" content="#1A1FB8">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><defs><radialGradient id='g' cx='35%25' cy='30%25'><stop offset='0' stop-color='%23fff'/><stop offset='.6' stop-color='%23F2C9D3'/><stop offset='1' stop-color='%23a9b4ff'/></radialGradient></defs><rect width='64' height='64' rx='14' fill='%231A1FB8'/><circle cx='32' cy='32' r='17' fill='url(%23g)'/></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,300..800&family=Figtree:wght@400;500;600&display=swap">
+  <link rel="modulepreload" href="vendor/three.module.min.js">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <canvas id="pearl" aria-hidden="true"></canvas>
+
+  <header class="nav" id="nav">
+    <a class="brand" href="#top" aria-label="Nacre, back to top">
+      <span class="brand-dot" aria-hidden="true"></span>nacre
+    </a>
+    <nav aria-label="Primary">
+      <ul class="nav-links" id="navLinks">
+        <li><a href="#work">Work</a></li>
+        <li><a href="#services">Services</a></li>
+        <li><a href="#process">Process</a></li>
+        <li><a href="#contact">Contact</a></li>
+      </ul>
+    </nav>
+    <button class="menu-btn" id="menuBtn" aria-expanded="false" aria-controls="navLinks">
+      <span class="sr">Open menu</span><span class="menu-lines" aria-hidden="true"></span>
+    </button>
+  </header>
+
+  <main id="main">
+    <!-- HERO -->
+    <section class="hero" id="top">
+      <h1 class="hero-title" aria-label="We make the web feel physical">
+        <span class="line"><span class="word">We</span> <span class="word">make</span> <span class="word">the</span></span>
+        <span class="line"><span class="word">web</span> <span class="word">feel</span></span>
+        <span class="line"><span class="word">physical</span></span>
+      </h1>
+      <div class="hero-foot">
+        <p class="hero-copy">Nacre is a six-person studio building real-time 3D websites, product configurators and brand worlds that run at 60&nbsp;fps on a mid-range phone.</p>
+        <a class="btn btn-light" href="#contact">Start a project</a>
+      </div>
+      <p class="hint" aria-hidden="true">Move your cursor over the pearl</p>
+    </section>
+
+    <!-- WORK -->
+    <section class="work" id="work" aria-labelledby="work-h">
+      <div class="section-head">
+        <h2 id="work-h">Selected work</h2>
+        <p>Four launches from the past eighteen months. Tilt a card to see it move.</p>
+      </div>
+
+      <div class="cards">
+        <article class="card" data-tilt>
+          <div class="card-art art-1" aria-hidden="true"><span></span><span></span><span></span></div>
+          <div class="card-body">
+            <h3>Tidewater Audio</h3>
+            <p>A headphone configurator with 2,400 finish combinations, rendered live in the browser.</p>
+            <dl><div><dt>Year</dt><dd>2026</dd></div><div><dt>Scope</dt><dd>WebGL, Shopify</dd></div></dl>
+          </div>
+        </article>
+
+        <article class="card" data-tilt>
+          <div class="card-art art-2" aria-hidden="true"><span></span><span></span></div>
+          <div class="card-body">
+            <h3>Halden Clinic</h3>
+            <p>A calm, tactile site for a dental clinic, with a jaw model patients can rotate before treatment.</p>
+            <dl><div><dt>Year</dt><dd>2026</dd></div><div><dt>Scope</dt><dd>Brand, website</dd></div></dl>
+          </div>
+        </article>
+
+        <article class="card" data-tilt>
+          <div class="card-art art-3" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+          <div class="card-body">
+            <h3>Moss &amp; Meridian</h3>
+            <p>A residential tower sold off-plan through a walkable 3D model of every floor.</p>
+            <dl><div><dt>Year</dt><dd>2025</dd></div><div><dt>Scope</dt><dd>Real estate, 3D</dd></div></dl>
+          </div>
+        </article>
+
+        <article class="card" data-tilt>
+          <div class="card-art art-4" aria-hidden="true"><span></span></div>
+          <div class="card-body">
+            <h3>Sleepline</h3>
+            <p>A night-mode microsite where the room dims and the sound drifts as you scroll.</p>
+            <dl><div><dt>Year</dt><dd>2025</dd></div><div><dt>Scope</dt><dd>Campaign, audio</dd></div></dl>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- SERVICES -->
+    <section class="services" id="services" aria-labelledby="services-h">
+      <div class="section-head">
+        <h2 id="services-h">What we build</h2>
+        <p>Open any service to see what it includes.</p>
+      </div>
+      <div class="acc">
+        <details>
+          <summary><span class="acc-title">3D websites</span><span class="acc-icon" aria-hidden="true"></span></summary>
+          <div class="acc-body"><p>Marketing sites with WebGL scenes that load in under two seconds, with lighter fallbacks for older devices and for people who prefer reduced motion.</p><ul><li>Three.js and custom shaders</li><li>Scroll-driven scenes</li><li>Core Web Vitals budget</li></ul></div>
+        </details>
+        <details>
+          <summary><span class="acc-title">Product configurators</span><span class="acc-icon" aria-hidden="true"></span></summary>
+          <div class="acc-body"><p>Let customers change colour, material and size in real time, then add exactly that product to the cart.</p><ul><li>Optimised glTF pipeline</li><li>Shopify and headless commerce</li><li>AR on iOS and Android</li></ul></div>
+        </details>
+        <details>
+          <summary><span class="acc-title">Brand worlds</span><span class="acc-icon" aria-hidden="true"></span></summary>
+          <div class="acc-body"><p>Interactive spaces for launches and campaigns, built to be explored rather than read.</p><ul><li>Art direction</li><li>Sound design</li><li>Launch-day scaling</li></ul></div>
+        </details>
+        <details>
+          <summary><span class="acc-title">Design systems for motion</span><span class="acc-icon" aria-hidden="true"></span></summary>
+          <div class="acc-body"><p>Timing, easing and interaction rules your own team can reuse after we leave.</p><ul><li>Motion tokens</li><li>Component library</li><li>Handover workshops</li></ul></div>
+        </details>
+      </div>
+    </section>
+
+    <!-- PROCESS -->
+    <section class="process" id="process" aria-labelledby="process-h">
+      <div class="section-head">
+        <h2 id="process-h">How a project runs</h2>
+        <p>Most projects take ten to fourteen weeks from first call to launch.</p>
+      </div>
+      <ol class="steps">
+        <li><span class="step-n">1</span><h3>Discover</h3><p>Two weeks of workshops and a technical audit, so we know what your audience's devices can actually handle.</p><span class="step-time">Weeks 1–2</span></li>
+        <li><span class="step-n">2</span><h3>Prototype</h3><p>A rough, working 3D scene in the browser. You can touch the idea before anyone polishes it.</p><span class="step-time">Weeks 3–5</span></li>
+        <li><span class="step-n">3</span><h3>Craft</h3><p>Design, shaders, sound and content come together, and you review every Friday on a live link.</p><span class="step-time">Weeks 6–11</span></li>
+        <li><span class="step-n">4</span><h3>Launch</h3><p>Performance testing on real phones, then launch, followed by thirty days of support.</p><span class="step-time">Weeks 12–14</span></li>
+      </ol>
+    </section>
+
+    <!-- CONTACT -->
+    <section class="contact" id="contact" aria-labelledby="contact-h">
+      <h2 id="contact-h" class="contact-title">Have something<br>people should touch?</h2>
+      <p class="contact-copy">Tell us what you're making. We reply within two working days.</p>
+      <a class="mail" href="mailto:hello@nacre.studio">hello@nacre.studio</a>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p>Nacre Studio, Lisbon and remote</p>
+    <ul>
+      <li><a href="#" rel="noopener">Instagram</a></li>
+      <li><a href="#" rel="noopener">LinkedIn</a></li>
+      <li><a href="#" rel="noopener">Dribbble</a></li>
+    </ul>
+    <p>&copy; <span id="year">2026</span> Nacre</p>
+  </footer>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
