@@ -1,257 +1,364 @@
 import * as THREE from 'three';
-import { RoomEnvironment } from '../vendor/RoomEnvironment.js';
 import { RoundedBoxGeometry } from '../vendor/RoundedBoxGeometry.js';
+import { NOISE } from './scene.js';
 
-/* Soft contact shadow, drawn once and reused */
-let shadowTex;
-function contactShadow(w, d, opacity = .5) {
-  if (!shadowTex) {
-    const c = document.createElement('canvas'); c.width = c.height = 128;
-    const g = c.getContext('2d');
-    const grd = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-    grd.addColorStop(0, 'rgba(0,0,0,1)'); grd.addColorStop(.45, 'rgba(0,0,0,.45)'); grd.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = grd; g.fillRect(0, 0, 128, 128);
-    shadowTex = new THREE.CanvasTexture(c);
+/* ================================================================
+   Shared helpers
+   ================================================================ */
+
+/* A colourful studio: glowing panels in the brand palette, baked into a
+   reflection map so every surface picks up the same coloured light. */
+function studioEnv(renderer, base, panels) {
+  const env = new THREE.Scene();
+  env.background = new THREE.Color(base);
+  const room = new THREE.Mesh(new THREE.BoxGeometry(20, 20, 20),
+    new THREE.MeshBasicMaterial({ color: base, side: THREE.BackSide }));
+  env.add(room);
+  for (const p of panels) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(p.w, p.h),
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(p.color).multiplyScalar(p.i), side: THREE.DoubleSide }));
+    m.position.set(...p.pos);
+    m.lookAt(0, 0, 0);
+    env.add(m);
   }
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d),
-    new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity, depthWrite: false }));
-  m.rotation.x = -Math.PI / 2;
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const tex = pmrem.fromScene(env, .03).texture;
+  pmrem.dispose();
+  return tex;
+}
+
+function gradientBg(inner, outer) {
+  const c = document.createElement('canvas'); c.width = c.height = 512;
+  const g = c.getContext('2d');
+  const grd = g.createRadialGradient(256, 230, 10, 256, 256, 380);
+  grd.addColorStop(0, inner); grd.addColorStop(1, outer);
+  g.fillStyle = grd; g.fillRect(0, 0, 512, 512);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+function shadowFloor(y, opacity) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShadowMaterial({ opacity }));
+  m.rotation.x = -Math.PI / 2; m.position.y = y; m.receiveShadow = true;
   return m;
 }
+
+function sun(color, intensity, pos, size = 4) {
+  const l = new THREE.DirectionalLight(color, intensity);
+  l.position.set(...pos);
+  l.castShadow = true;
+  l.shadow.mapSize.set(1024, 1024);
+  Object.assign(l.shadow.camera, { left: -size, right: size, top: size, bottom: -size, near: .5, far: 30 });
+  l.shadow.bias = -.0004;
+  l.shadow.normalBias = .02;
+  return l;
+}
+
+/* Living surface: displace a physical material along its normals with a GLSL
+   field, and rebuild the normals so lighting follows the new shape. */
+function livingSurface(material, fieldGLSL, uniforms) {
+  material.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, uniforms);
+    sh.vertexShader = `uniform float uTime;\nuniform float uAmp;\n${NOISE}\nfloat field(vec3 p){ ${fieldGLSL} }\n` +
+      sh.vertexShader
+        .replace('#include <beginnormal_vertex>', `
+          vec3 n0 = normalize(normal);
+          vec3 tA = normalize(cross(n0, abs(n0.y) < .99 ? vec3(0.,1.,0.) : vec3(1.,0.,0.)));
+          vec3 tB = normalize(cross(n0, tA));
+          vec3 d0 = position + n0 * field(position);
+          vec3 pA = position + tA * .01; vec3 pB = position + tB * .01;
+          vec3 d1 = pA + n0 * field(pA);
+          vec3 d2 = pB + n0 * field(pB);
+          vec3 objectNormal = normalize(cross(d1 - d0, d2 - d0));
+          if (dot(objectNormal, n0) < 0.) objectNormal = -objectNormal;
+          vec3 livingPos = d0;`)
+        .replace('#include <begin_vertex>', 'vec3 transformed = livingPos;');
+  };
+  material.customProgramCacheKey = () => fieldGLSL;
+  return material;
+}
+
 const ease = (a, b, k) => a + (b - a) * k;
 
-/* ---------- Tidewater Audio: finish samples for a configurator ---------- */
-function audio(scene, camera) {
-  scene.background = new THREE.Color('#17171d');
-  camera.position.set(0, 1.6, 8.2); camera.lookAt(0, .45, 0);
+/* ================================================================
+   Tidewater Audio: an iridescent ear-cushion ring rippling with sound
+   ================================================================ */
+function audio(scene, camera, renderer) {
+  scene.background = gradientBg('#2a2550', '#09091a');
+  scene.environment = studioEnv(renderer, '#05050c', [
+    { color: '#3a40ff', i: 12, w: 9, h: 7, pos: [-7, 2, 3] },
+    { color: '#FF7A2F', i: 9, w: 6, h: 5, pos: [7, -1, 2] },
+    { color: '#F2C9D3', i: 10, w: 10, h: 3, pos: [0, 8, 1] },
+    { color: '#ffffff', i: 16, w: 3, h: 3, pos: [2, 3, 8] },
+  ]);
+  camera.userData.base = new THREE.Vector3(0, .5, 8.2);
+  camera.userData.target = new THREE.Vector3(0, 0, 0);
 
-  const finishes = [
-    new THREE.MeshPhysicalMaterial({ color: '#ff6a1f', metalness: .85, roughness: .28, clearcoat: .6, clearcoatRoughness: .15 }),
-    new THREE.MeshPhysicalMaterial({ color: '#d4d7de', metalness: 1, roughness: .32 }),
-    new THREE.MeshPhysicalMaterial({ color: '#1d1d23', metalness: .2, roughness: .55, clearcoat: .35, clearcoatRoughness: .4 }),
-    new THREE.MeshPhysicalMaterial({ color: '#8fa7c9', metalness: .9, roughness: .22 }),
-  ];
-  const geo = new THREE.SphereGeometry(1, 64, 48);
-  const group = new THREE.Group(); scene.add(group);
+  const u = { uTime: { value: 0 }, uAmp: { value: .5 } };
+  const finishes = ['#ff7a2f', '#d8dbe3', '#26262e', '#7f93ff'].map(c => new THREE.Color(c));
+  const mat = livingSurface(new THREE.MeshPhysicalMaterial({
+    color: finishes[0], metalness: 1, roughness: .16,
+    iridescence: 1, iridescenceIOR: 1.7, iridescenceThicknessRange: [220, 820],
+    clearcoat: .6, clearcoatRoughness: .1,
+  }), `
+    float a = atan(p.y, p.x);
+    return uAmp * (sin(a * 7. - uTime * 2.6) * .03 + sin(a * 3. + uTime * 1.3) * .02)
+         + snoise(p * 1.1 + uTime * .2) * .015;`, u);
 
-  const items = [
-    { x: -1.75, r: .55, mat: 1 }, { x: 0, r: 1, mat: 0 }, { x: 1.75, r: .55, mat: 2 },
-  ].map(o => {
-    const m = new THREE.Mesh(geo, finishes[o.mat].clone());
-    m.scale.setScalar(o.r); m.position.set(o.x, o.r, 0);
-    const sh = contactShadow(o.r * 3, o.r * 3, .7); sh.position.set(o.x, .002, 0);
-    group.add(m, sh);
-    return { ...o, mesh: m, shadow: sh };
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.25, .44, 128, 256), mat);
+  ring.castShadow = true;
+  scene.add(ring);
+
+  // two glossy "drivers" orbit through the ring: they pass in front of and behind it
+  const drvMat = new THREE.MeshPhysicalMaterial({ color: '#EEEDF4', metalness: .9, roughness: .12, iridescence: .6, iridescenceThicknessRange: [300, 700] });
+  const drivers = [0, Math.PI].map(ph => {
+    const d = new THREE.Mesh(new THREE.SphereGeometry(.2, 48, 32), drvMat);
+    d.userData.ph = ph; scene.add(d); return d;
   });
 
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(3.4, 96),
-    new THREE.MeshPhysicalMaterial({ color: '#1c1c23', metalness: .2, roughness: .45 }));
-  floor.rotation.x = -Math.PI / 2; group.add(floor);
-
-  const key = new THREE.DirectionalLight('#ffffff', 2.2); key.position.set(-3, 5, 4); scene.add(key);
+  scene.add(new THREE.AmbientLight('#4b4fd6', .25));
 
   let idx = 0, timer = 0;
-  const target = new THREE.Color(), hero = items[1].mesh.material;
   return {
-    update(t, dt, hover, px) {
-      group.rotation.y = ease(group.rotation.y, px * .45, .06);
-      items.forEach((o, i) => {
-        const lift = hover * (.25 + i * .05) + Math.sin(t * 1.2 + i) * .04;
-        o.mesh.position.y = o.r + lift;
-        o.shadow.material.opacity = .7 - lift * .9;
-        o.shadow.scale.setScalar(1 + lift * .6);
+    update(t, dt, hover) {
+      u.uTime.value = t;
+      u.uAmp.value = .4 + hover * .7;
+      ring.rotation.set(1.05 + Math.sin(t * .4) * .15, t * .35, .25);
+      drivers.forEach(d => {
+        const a = t * .9 + d.userData.ph;
+        d.position.set(Math.cos(a) * 2.25, Math.sin(a * 2) * .35, Math.sin(a) * 2.25);
       });
       timer += dt;
-      if (timer > (hover > .9 ? 1.1 : 2.4)) { timer = 0; idx = (idx + 1) % finishes.length; }
-      const f = finishes[idx];
-      target.copy(f.color);
-      hero.color.lerp(target, .08);
-      hero.metalness = ease(hero.metalness, f.metalness, .08);
-      hero.roughness = ease(hero.roughness, f.roughness, .08);
+      if (timer > (hover > .9 ? 1.2 : 2.6)) { timer = 0; idx = (idx + 1) % finishes.length; }
+      mat.color.lerp(finishes[idx], .05);
     },
   };
 }
 
-/* ---------- Halden Clinic: porcelain, glass, enamel ---------- */
-function clinic(scene, camera) {
-  scene.background = new THREE.Color('#d7e7e6');
-  camera.position.set(0, 1.4, 8.5); camera.lookAt(0, .9, 0);
+/* ================================================================
+   Halden Clinic: porcelain forms seen through a drifting glass lens
+   ================================================================ */
+function clinic(scene, camera, renderer) {
+  scene.background = gradientBg('#f6fbfa', '#c7dedb');
+  scene.environment = studioEnv(renderer, '#cfe1df', [
+    { color: '#ffffff', i: 3, w: 10, h: 6, pos: [-6, 5, 5] },
+    { color: '#F2C9D3', i: 3, w: 6, h: 6, pos: [7, 1, 2] },
+    { color: '#1A1FB8', i: 2.5, w: 6, h: 3, pos: [0, -4, 6] },
+  ]);
+  camera.userData.base = new THREE.Vector3(0, 1.2, 8.6);
+  camera.userData.target = new THREE.Vector3(0, .1, 0);
 
-  const g = new THREE.Group(); scene.add(g);
-  const porcelain = new THREE.MeshPhysicalMaterial({ color: '#f6f7f5', roughness: .18, clearcoat: 1, clearcoatRoughness: .05, sheen: .4, sheenColor: '#cfe6e3' });
-  const capsule = new THREE.Mesh(new THREE.CapsuleGeometry(.62, 1.2, 16, 48), porcelain);
-  capsule.position.set(-.55, 1.22, -.2);
+  const porcelain = new THREE.MeshPhysicalMaterial({ color: '#f7f7f4', roughness: .14, clearcoat: 1, clearcoatRoughness: .05, iridescence: .35, iridescenceThicknessRange: [200, 500], sheen: .6, sheenColor: '#bfe3df' });
+  const knot = new THREE.Mesh(new THREE.TorusKnotGeometry(.78, .26, 260, 40, 2, 3), porcelain);
+  knot.position.set(-.35, .15, -1.1); knot.castShadow = true;
+
   const pebble = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 48),
-    new THREE.MeshPhysicalMaterial({ color: '#f3c3cf', roughness: .3, clearcoat: .8, clearcoatRoughness: .1 }));
-  pebble.scale.set(.62, .4, .55); pebble.position.set(1.25, .4, .1);
-  const glass = new THREE.Mesh(new THREE.SphereGeometry(.55, 64, 48),
-    new THREE.MeshPhysicalMaterial({ color: '#ffffff', transmission: 1, thickness: 1.1, roughness: .04, ior: 1.45, attenuationColor: '#bfe3df', attenuationDistance: 2.5 }));
-  glass.position.set(.45, .55, 1.1);
+    new THREE.MeshPhysicalMaterial({ color: '#f2b9c8', roughness: .25, clearcoat: 1, iridescence: .4 }));
+  pebble.scale.set(.55, .38, .5); pebble.position.set(1.35, -1.02, -.4); pebble.castShadow = true;
 
-  const s1 = contactShadow(2.4, 2.4, .45); s1.position.set(-.55, .002, -.2);
-  const s2 = contactShadow(2, 1.6, .3); s2.position.set(1.25, .002, .1);
-  const s3 = contactShadow(1.6, 1.6, .22); s3.position.set(.45, .002, 1.1);
-  g.add(capsule, pebble, glass, s1, s2, s3);
+  const bead = new THREE.Mesh(new THREE.SphereGeometry(.22, 48, 32),
+    new THREE.MeshPhysicalMaterial({ color: '#1A1FB8', metalness: .3, roughness: .15, clearcoat: 1 }));
+  bead.position.set(-1.6, -1.18, .3); bead.castShadow = true;
 
-  const key = new THREE.DirectionalLight('#ffffff', 1.6); key.position.set(-4, 6, 5); scene.add(key);
+  const lens = new THREE.Mesh(new THREE.SphereGeometry(1, 96, 64),
+    new THREE.MeshPhysicalMaterial({
+      color: '#ffffff', transmission: 1, thickness: 1.2, roughness: 0, ior: 1.5,
+      dispersion: 4, iridescence: .5, iridescenceThicknessRange: [300, 900],
+    }));
+  lens.position.set(.6, -.4, 1.1); lens.castShadow = true;
+
+  scene.add(knot, pebble, bead, lens, shadowFloor(-1.4, .16), sun('#ffffff', 1.8, [-3, 7, 4]));
 
   return {
-    update(t, dt, hover, px) {
-      g.rotation.y = ease(g.rotation.y, px * .35, .06);
-      // glass sphere rolls across the front on hover
-      const x = .45 - hover * 1.3;
-      glass.position.x = ease(glass.position.x, x, .08);
-      glass.rotation.z = -glass.position.x / .55;
-      s3.position.x = glass.position.x;
-      capsule.rotation.z = Math.sin(t * .6) * .04;
+    update(t, dt, hover) {
+      knot.rotation.set(t * .25, t * .32, 0);
+      lens.position.x = ease(lens.position.x, .9 - hover * 1.7, .06);
+      lens.position.y = -.4 + Math.sin(t * .9) * .08;
+      lens.rotation.y = t * .2;
     },
   };
 }
 
-/* ---------- Moss & Meridian: twisting tower of glass and stone ---------- */
-function tower(scene, camera) {
-  scene.background = new THREE.Color('#c3c9b4');
-  camera.position.set(0, 3.4, 12.5); camera.lookAt(0, 1.75, 0);
+/* ================================================================
+   Moss & Meridian: a twisting glass tower casting real shadows
+   ================================================================ */
+function tower(scene, camera, renderer) {
+  scene.background = gradientBg('#e3e7da', '#aab398');
+  scene.environment = studioEnv(renderer, '#b8bfa8', [
+    { color: '#fff1dc', i: 6, w: 8, h: 6, pos: [6, 5, 3] },
+    { color: '#F2C9D3', i: 2.5, w: 6, h: 6, pos: [-7, 2, 2] },
+    { color: '#1A1FB8', i: 2, w: 6, h: 3, pos: [0, 6, -6] },
+  ]);
+  camera.userData.base = new THREE.Vector3(0, 3.4, 13.5);
+  camera.userData.target = new THREE.Vector3(0, 2.15, 0);
 
-  const glass = new THREE.MeshPhysicalMaterial({ color: '#eef3ec', transmission: 1, thickness: 1.2, roughness: .16, ior: 1.45, attenuationColor: '#86a37f', attenuationDistance: 1.5 });
-  const stone = new THREE.MeshPhysicalMaterial({ color: '#f1eee6', roughness: .7 });
-  const accent = new THREE.MeshPhysicalMaterial({ color: '#ff7a2f', roughness: .35, clearcoat: .6 });
-  const slab = new RoundedBoxGeometry(2.1, .2, 1.35, 4, .06);
-  const plate = new RoundedBoxGeometry(2.25, .05, 1.5, 2, .02);
+  const glass = new THREE.MeshPhysicalMaterial({
+    color: '#f2f7ef', transmission: .92, thickness: 1, roughness: .12, ior: 1.45,
+    iridescence: .55, iridescenceThicknessRange: [250, 700],
+    attenuationColor: '#8eaa86', attenuationDistance: 1.6,
+  });
+  const stone = new THREE.MeshPhysicalMaterial({ color: '#f4f1ea', roughness: .55, clearcoat: .3 });
+  const accent = new THREE.MeshPhysicalMaterial({ color: '#FF7A2F', roughness: .25, clearcoat: 1, iridescence: .3 });
+  const slab = new RoundedBoxGeometry(1.9, .17, 1.25, 4, .05);
+  const plate = new RoundedBoxGeometry(2.05, .045, 1.4, 2, .02);
 
   const g = new THREE.Group(); scene.add(g);
   const floors = [];
-  const N = 9;
+  const N = 12;
   for (let i = 0; i < N; i++) {
     const f = new THREE.Group();
     const body = new THREE.Mesh(slab, i === N - 1 ? accent : glass);
-    const p = new THREE.Mesh(plate, stone); p.position.y = -.125;
+    const p = new THREE.Mesh(plate, stone); p.position.y = -.11;
+    body.castShadow = p.castShadow = true;
     f.add(body, p);
-    g.add(f);
-    floors.push(f);
+    g.add(f); floors.push(f);
   }
-  const sh = contactShadow(4.8, 3.8, .55); sh.position.y = .002; g.add(sh);
-
-  const key = new THREE.DirectionalLight('#fff6ea', 2); key.position.set(-5, 8, 4); scene.add(key);
+  scene.add(shadowFloor(0, .3), sun('#fff3e0', 2.6, [5, 6, 3], 5));
 
   let spread = 0;
   return {
-    update(t, dt, hover, px) {
-      spread = ease(spread, hover, .07);
-      const gap = .3 + spread * .16;
-      const twist = .1 + spread * .07;
+    update(t, dt, hover) {
+      spread = ease(spread, hover, .06);
+      const gap = .27 + spread * .12;
       floors.forEach((f, i) => {
-        f.position.y = .15 + i * gap;
-        f.rotation.y = i * twist + Math.sin(t * .4) * .05;
+        f.position.y = .14 + i * gap;
+        f.rotation.y = i * (.085 + spread * .06);
       });
-      g.rotation.y = ease(g.rotation.y, px * .5 + t * .08, .06);
+      g.rotation.y = t * .18;
     },
   };
 }
 
-/* ---------- Sleepline: a satin moon in a dim room ---------- */
+/* ================================================================
+   Sleepline: a breathing night orb pulsing like sound, in a field of stars
+   ================================================================ */
 function night(scene, camera, renderer) {
-  scene.background = new THREE.Color('#120d2a');
-  scene.environmentIntensity = .12;
-  camera.position.set(0, 0, 8); camera.lookAt(0, 0, 0);
+  scene.background = gradientBg('#2d2163', '#06051a');
+  scene.environment = studioEnv(renderer, '#05040f', [
+    { color: '#8a6bff', i: 7, w: 8, h: 6, pos: [-7, 3, 3] },
+    { color: '#ffcf8a', i: 7, w: 5, h: 4, pos: [7, 2, 4] },
+    { color: '#F2C9D3', i: 4, w: 7, h: 2, pos: [0, -7, 2] },
+    { color: '#1A1FB8', i: 8, w: 6, h: 6, pos: [0, 2, -8] },
+  ]);
+  camera.userData.base = new THREE.Vector3(0, 0, 8);
+  camera.userData.target = new THREE.Vector3(0, 0, 0);
 
-  const moon = new THREE.Mesh(new THREE.SphereGeometry(1.35, 96, 64),
-    new THREE.MeshPhysicalMaterial({ color: '#f5ead6', roughness: .75 }));
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(2.15, .012, 16, 200),
-    new THREE.MeshPhysicalMaterial({ color: '#d8c7ff', metalness: 1, roughness: .2, emissive: '#3a2d7a', emissiveIntensity: .6 }));
-  ring.rotation.set(1.25, .2, .3);
-  scene.add(moon, ring);
+  const u = { uTime: { value: 0 }, uAmp: { value: .5 } };
+  const orbMat = livingSurface(new THREE.MeshPhysicalMaterial({
+    color: '#d9ceff', metalness: .55, roughness: .16,
+    iridescence: 1, iridescenceIOR: 1.5, iridescenceThicknessRange: [300, 1100],
+    clearcoat: 1, clearcoatRoughness: .08,
+  }), `
+    float beat = pow(.5 + .5 * sin(uTime * 3.4), 6.);
+    return uAmp * (snoise(p * .85 + vec3(0., uTime * .3, 0.)) * .2
+                 + snoise(p * 1.7 - uTime * .35) * .035) + beat * uAmp * .045;`, u);
+  const orb = new THREE.Mesh(new THREE.IcosahedronGeometry(1.3, 80), orbMat);
+  scene.add(orb);
 
-  // a faint halo behind the moon
-  const c = document.createElement('canvas'); c.width = c.height = 256;
-  const g2 = c.getContext('2d'); const grd = g2.createRadialGradient(128, 128, 40, 128, 128, 128);
-  grd.addColorStop(0, 'rgba(255,214,160,.35)'); grd.addColorStop(1, 'rgba(255,214,160,0)');
-  g2.fillStyle = grd; g2.fillRect(0, 0, 256, 256);
-  const halo = new THREE.Mesh(new THREE.PlaneGeometry(6.5, 6.5),
-    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
-  halo.position.z = -1.5; scene.add(halo);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(2.15, .018, 16, 240),
+    new THREE.MeshPhysicalMaterial({ color: '#ffd49a', metalness: 1, roughness: .15 }));
+  ring.rotation.set(1.2, .25, .2);
+  scene.add(ring);
 
-  const sun = new THREE.DirectionalLight('#ffe7c4', 6.5); scene.add(sun);
-  const fill = new THREE.DirectionalLight('#6a5cff', .12); fill.position.set(3, -2, 2); scene.add(fill);
+  // stars at real depth, so they shift as the camera moves
+  const n = 900, pos = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const r = 4 + Math.random() * 9, th = Math.random() * Math.PI * 2, ph = Math.acos(2 * Math.random() - 1);
+    pos.set([r * Math.sin(ph) * Math.cos(th), r * Math.sin(ph) * Math.sin(th), -Math.abs(r * Math.cos(ph)) - 1], i * 3);
+  }
+  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const stars = new THREE.Points(sg, new THREE.PointsMaterial({ color: '#EEEDF4', size: .035, transparent: true, opacity: .8, depthWrite: false }));
+  scene.add(stars);
 
-  let phase = 0;
   return {
-    update(t, dt, hover, px, py) {
-      phase = ease(phase, hover, .05);
-      const a = -1.35 + phase * 1.25 + px * .25;   // light swings round: crescent → full
-      sun.position.set(Math.sin(a) * 5, 1.5 + py, Math.cos(a) * 5);
-      halo.material.opacity = .45 + phase * .55;
-      moon.rotation.y = t * .05;
-      ring.rotation.z = .3 + t * .1;
-      moon.position.y = Math.sin(t * .5) * .06;
+    update(t, dt, hover) {
+      u.uTime.value = t;
+      u.uAmp.value = .5 + hover * .6;
+      orb.rotation.y = t * .12;
+      ring.rotation.z = .2 + t * .12;
+      stars.rotation.z = t * .01;
     },
   };
 }
 
+/* ================================================================
+   Mounting: one renderer per card, running only while on screen
+   ================================================================ */
 const builders = { audio, clinic, tower, night };
 
 export function startCards({ reduced = false } = {}) {
-  const hosts = [...document.querySelectorAll('[data-scene]')];
-  hosts.forEach(host => {
+  document.querySelectorAll('[data-scene]').forEach(host => {
     try { mount(host, builders[host.dataset.scene], reduced); }
     catch (e) { console.warn('card 3D disabled:', e.message); }
   });
+}
 
-  function mount(host, build, reduced) {
-    const canvas = document.createElement('canvas');
-    canvas.setAttribute('aria-hidden', 'true');
-    host.appendChild(canvas);
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1;
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+function mount(host, build, reduced) {
+  const canvas = document.createElement('canvas');
+  canvas.setAttribute('aria-hidden', 'true');
+  host.appendChild(canvas);
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, innerWidth < 700 ? 1.5 : 1.75));
 
-    const scene = new THREE.Scene();
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    scene.environment = pmrem.fromScene(new RoomEnvironment(), .04).texture;
-    pmrem.dispose();
-    const camera = new THREE.PerspectiveCamera(30, 4 / 3, .1, 60);
-    const api = build(scene, camera, renderer);
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(30, 4 / 3, .1, 80);
+  const api = build(scene, camera, renderer);
+  const base = camera.userData.base, target = camera.userData.target;
+  const sph = new THREE.Spherical().setFromVector3(base.clone().sub(target));
+  camera.position.copy(base); camera.lookAt(target);
 
-    const s = { px: 0, py: 0, tx: 0, ty: 0, hover: 0, th: 0 };
-    host.addEventListener('pointermove', e => {
-      if (e.pointerType !== 'mouse') return;
-      const r = host.getBoundingClientRect();
-      s.tx = ((e.clientX - r.left) / r.width) * 2 - 1;
-      s.ty = -(((e.clientY - r.top) / r.height) * 2 - 1);
-    });
-    host.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') s.th = 1; });
-    host.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { s.th = 0; s.tx = s.ty = 0; } });
-    // touch: tap toggles the interaction
-    host.addEventListener('click', e => { if (e.pointerType !== 'mouse') { s.th = s.th ? 0 : 1; host.classList.toggle('is-active', !!s.th); } });
+  const s = { px: 0, py: 0, tx: 0, ty: 0, hover: 0, th: 0 };
+  host.addEventListener('pointermove', e => {
+    if (e.pointerType !== 'mouse') return;
+    const r = host.getBoundingClientRect();
+    s.tx = ((e.clientX - r.left) / r.width) * 2 - 1;
+    s.ty = ((e.clientY - r.top) / r.height) * 2 - 1;
+  });
+  host.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') s.th = 1; });
+  host.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { s.th = 0; s.tx = s.ty = 0; } });
+  host.addEventListener('click', e => {
+    if (e.pointerType === 'mouse') return;
+    s.th = s.th ? 0 : 1; host.classList.toggle('is-active', !!s.th);
+  });
 
-    const resize = () => {
-      const w = host.clientWidth, h = host.clientHeight;
-      if (!w || !h) return;
-      renderer.setSize(w, h, false);
-      camera.aspect = w / h; camera.updateProjectionMatrix();
-    };
-    new ResizeObserver(resize).observe(host);
-    resize();
+  const resize = () => {
+    const w = host.clientWidth, h = host.clientHeight;
+    if (!w || !h) return;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h; camera.updateProjectionMatrix();
+  };
+  new ResizeObserver(resize).observe(host);
+  resize();
 
-    let raf = 0, running = false, last = performance.now(), t = 0;
-    const seed = Math.random() * 6;
-    const loop = () => {
-      raf = requestAnimationFrame(loop);
-      const now = performance.now(); const dt = Math.min((now - last) / 1000, .05); last = now;
-      if (!reduced) t += dt;
-      s.px = ease(s.px, s.tx, .08); s.py = ease(s.py, s.ty, .08);
-      s.hover = ease(s.hover, s.th, .08);
-      // gentle automatic loop so each scene is alive before anyone touches it
-      const auto = reduced ? 0 : (.5 - .5 * Math.cos(t * .55 + seed)) * .85;
-      api.update(t, dt, Math.max(s.hover, auto), s.px + (reduced ? 0 : Math.sin(t * .3 + seed) * .35 * (1 - s.hover)), s.py);
-      renderer.render(scene, camera);
-    };
-    const io = new IntersectionObserver(([en]) => {
-      if (en.isIntersecting && !running) { running = true; last = performance.now(); loop(); }
-      else if (!en.isIntersecting && running) { running = false; cancelAnimationFrame(raf); }
-    }, { rootMargin: '100px' });
-    io.observe(host);
-    host.classList.add('has-3d');
-  }
+  const seed = Math.random() * 6;
+  const orbit = new THREE.Spherical();
+  let raf = 0, running = false, last = performance.now(), t = 0;
+  const loop = () => {
+    raf = requestAnimationFrame(loop);
+    const now = performance.now(), dt = Math.min((now - last) / 1000, .05); last = now;
+    if (!reduced) t += dt;
+    s.px = ease(s.px, s.tx, .06); s.py = ease(s.py, s.ty, .06);
+    s.hover = ease(s.hover, s.th, .07);
+    const auto = reduced ? 0 : (.5 - .5 * Math.cos(t * .5 + seed)) * .8;
+
+    // the camera drifts and follows the pointer: real parallax, not a flat tilt
+    orbit.copy(sph);
+    orbit.theta += s.px * .45 + (reduced ? 0 : Math.sin(t * .25 + seed) * .22);
+    orbit.phi = THREE.MathUtils.clamp(orbit.phi + s.py * .18 + (reduced ? 0 : Math.sin(t * .2 + seed) * .05), .35, 1.62);
+    camera.position.setFromSpherical(orbit).add(target);
+    camera.lookAt(target);
+
+    api.update(t, dt, Math.max(s.hover, auto));
+    renderer.render(scene, camera);
+  };
+  new IntersectionObserver(([en]) => {
+    if (en.isIntersecting && !running) { running = true; last = performance.now(); loop(); }
+    else if (!en.isIntersecting && running) { running = false; cancelAnimationFrame(raf); }
+  }, { rootMargin: '100px' }).observe(host);
+  host.classList.add('has-3d');
 }
